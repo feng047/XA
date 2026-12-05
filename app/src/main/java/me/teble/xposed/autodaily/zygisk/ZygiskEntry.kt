@@ -22,9 +22,15 @@ object ZygiskEntry {
     @JvmStatic external fun nativeIsCompatMode(): Boolean
 
     fun log(priority: Int, tag: String, msg: String, t: Throwable? = null) {
-        val text = if (t == null) msg else "$msg\n${Log.getStackTraceString(t)}"
-        Log.println(priority, tag, text)
-        // Only bridge diagnostics; no session credentials are read here.
+        val text = if (t == null) msg else "$msg\n${t.stackTraceToString()}"
+        // Keep full stack traces in bounded chunks in logcat. The existing
+        // native writer keeps INFO/WARN/ERROR even when debug is disabled.
+        text.chunked(1000).forEach { Log.println(priority, tag, it) }
+        try {
+            text.chunked(8000).forEach { nativeLog(priority, tag, it) }
+        } catch (_: Throwable) {
+            // File logging must never replace or interrupt the host exception.
+        }
     }
 
     @Keep @JvmStatic
@@ -42,12 +48,12 @@ object ZygiskEntry {
                 try {
                     MainHook().initializeHost(app, processName, apkPath)
                 } catch (t: Throwable) {
-                    Log.e(TAG, "XA host bootstrap failed", t)
+                    log(Log.ERROR, TAG, "XA host bootstrap failed", t)
                 }
             }
-            Log.i(TAG, "bootstrap registered: $processName")
+            log(Log.INFO, TAG, "bootstrap registered: $processName")
         } catch (t: Throwable) {
-            Log.e(TAG, "XA standalone bootstrap unavailable", t)
+            log(Log.ERROR, TAG, "XA standalone bootstrap unavailable", t)
         }
     }
 }

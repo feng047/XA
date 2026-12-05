@@ -27,11 +27,11 @@
     <section class="panel" aria-labelledby="settings-title">
         <div class="section-heading"><h2 id="settings-title">设置</h2></div>
         <div class="preferences">
-            <label class="preference"><span><strong>详细调试日志</strong><small>额外记录 ART Hook 等细节，复现问题后可关闭。对所有用户生效</small></span><input type="checkbox" role="switch" data-key="debug" disabled></label>
+            <label class="preference"><span><strong>详细调试日志</strong><small>额外记录 Hook 调试细节；重要事件及异常始终记录。对所有用户生效</small></span><input type="checkbox" role="switch" data-key="debug" disabled></label>
         </div>
     </section>
     <p class="hint" id="message" role="status"></p>
-    <p class="hint">日志按进程写入应用私有目录；导出为所有用户的 XA 标签日志，分享前请检查隐私信息。分身默认关闭。仅支持系统用户型分身。</p>
+    <p class="hint">导出本地诊断报告：设备环境、系统崩溃、XA 业务及分级日志。可能包含其他应用崩溃和个人信息，分享前请检查。分身默认关闭。仅支持系统用户型分身。</p>
 </main>
 <script type="module" src="app.js"></script>
 </body>

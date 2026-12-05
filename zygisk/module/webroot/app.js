@@ -6,10 +6,10 @@ const switches=[...document.querySelectorAll('input[data-key]')];
 let users=[], uid=0, busy=false, ready=false, flags={};
 const message=s=>{byId('message').textContent=s;};
 const error=s=>{byId('error').textContent=s;byId('error').hidden=!s;};
-function exec(cmd){return new Promise((resolve,reject)=>{
+function exec(cmd, timeoutMs=30000){return new Promise((resolve,reject)=>{
  if(typeof window.ksu?.exec!=='function'){reject(new Error('请在 KernelSU WebUI 中打开'));return;}
  const cb='xa_cb_'+Math.random().toString(36).slice(2);
- const timer=setTimeout(()=>{delete window[cb];reject(new Error('管理器响应超时'));},30000);
+ const timer=setTimeout(()=>{delete window[cb];reject(new Error('管理器响应超时'));},timeoutMs);
  window[cb]=(errno,stdout,stderr)=>{clearTimeout(timer);delete window[cb];Number(errno)===0?resolve(String(stdout||'')):reject(new Error(String(stderr||'命令执行失败')));};
  try{window.ksu.exec(cmd,'{}',cb);}catch(e){clearTimeout(timer);delete window[cb];reject(e);}
 });}
@@ -29,5 +29,5 @@ async function refresh(){if(busy)return;busy=true;ready=false;error('');render()
 for(const input of switches)input.addEventListener('change',async()=>{if(busy||!ready)return;const key=input.dataset.key,enabled=input.checked;busy=true;render();error('');try{const create=(key==='debug'||uid!==0)?enabled:!enabled;await exec(`${create?'touch':'rm -f'} ${path(key)}`);flags[key]=enabled;message('已保存，重新启动对应应用后生效。');}catch(e){error(String(e.message||e));}finally{busy=false;render();}});
 byId('users').addEventListener('change',()=>{if(busy)return;const v=Number(byId('users').value);if(users.some(u=>u.id===v)){uid=v;refresh();}});
 byId('reload').addEventListener('click',refresh);
-byId('share').addEventListener('click',async()=>{if(busy||!ready)return;busy=true;render();error('');try{const result=await exec(`sh ${root}/export-logs.sh`);message(result.trim());}catch(e){error(String(e.message||e));}finally{busy=false;render();}});
+byId('share').addEventListener('click',async()=>{if(busy||!ready)return;busy=true;render();error('');try{const result=await exec(`sh ${root}/export-logs.sh`,150000);message(result.trim());}catch(e){error(String(e.message||e));}finally{busy=false;render();}});
 refresh();

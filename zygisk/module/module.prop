@@ -1,6 +1,6 @@
 id=xa_zygisk
 name=XA Zygisk (XAutoDaily)
-version=3.0.37-z0.2
-versionCode=2
+version=3.0.37-z0.3
+versionCode=3
 author=XAutoDaily contributors; Zygisk adaptation
 description=Experimental standalone XAutoDaily for KernelSU + Zygisk; ARM64 only.
