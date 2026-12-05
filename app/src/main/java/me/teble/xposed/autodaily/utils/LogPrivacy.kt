@@ -23,6 +23,7 @@ object LogPrivacy {
         Regex("register_hook_bridge_natives: ZygiskHookBridge natives registered"),
         Regex("ZygiskEntry\\.nativeArtInit: ART hook engine ready"),
         Regex("Java bootstrap returned"),
+        Regex("XA settings entry: (registered|shown|removed|open requested|open failed|registration failed|view unavailable|attach failed)"),
         Regex("startup process=com\\.tencent\\.(mobileqq|tim)(:tool)? user=[0-9]+ debug=[01]"),
         Regex("\\[XA-Zygisk\\] hooked #[0-9]+ [A-Za-z_\$][A-Za-z0-9_.\$]*"),
         Regex("hooked #[0-9]+ [A-Za-z_\$][A-Za-z0-9_.\$]*"),

@@ -18,6 +18,9 @@ object ZygiskEntry {
     private val installed = AtomicBoolean(false)
     private val prepared = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
+    // Framework Application may be a wrapper distinct from the XA business host.
+    @Volatile internal var lifecycleApplication: Application? = null
+        private set
 
     @JvmStatic private external fun nativeArtInit(): Boolean
     @JvmStatic private external fun nativeLog(priority: Int, tag: String, msg: String)
@@ -51,6 +54,7 @@ object ZygiskEntry {
 
     private fun prepareHost(app: Application, pkg: String, processName: String, apkPath: String) {
         if (app.packageName != pkg || !prepared.compareAndSet(false, true)) return
+        lifecycleApplication = app
         try {
             val hostType = app.classLoader.loadClass(BaseApplicationImpl)
             check(Application::class.java.isAssignableFrom(hostType)) { "XA host class is not an Application" }

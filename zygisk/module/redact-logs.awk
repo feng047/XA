@@ -35,6 +35,7 @@
   if (body ~ /^art_hook_init: method_size=[0-9]+ entry_offset=[0-9]+ flags_offset=[0-9]+ api=[0-9]+$/) { print prefix body; next }
   if (body ~ /^register_hook_bridge_natives: ZygiskHookBridge natives registered$/) { print prefix body; next }
   if (body ~ /^ZygiskEntry\.nativeArtInit: ART hook engine ready$/) { print prefix body; next }
+  if (body ~ /^XA settings entry: (registered|shown|removed|open requested|open failed|registration failed|view unavailable|attach failed)$/) { print prefix body; next }
   if (body ~ /^Java bootstrap returned$/) { print prefix body; next }
   if (body ~ /^startup process=com\.tencent\.(mobileqq|tim)(:tool)? user=[0-9]+ debug=[01]$/) { print prefix body; next }
   if (body ~ /^\[XA-Zygisk\] hooked #[0-9]+ [A-Za-z_$][A-Za-z0-9_.$]*$/) { print prefix body; next }
