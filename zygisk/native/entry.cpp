@@ -5,6 +5,7 @@
 #include "scope.h"
 #include "jni_bridge.h"
 #include "payload.h"
+#include "log_file.h"
 #include <android/log.h>
 #include <sys/stat.h>
 #include <sys/system_properties.h>
@@ -20,7 +21,7 @@
 namespace {
 constexpr const char* TAG = "XA-Zygisk";
 constexpr size_t MAX_APK = 128u * 1024u * 1024u;
-void log(const char* s) { __android_log_write(ANDROID_LOG_INFO, TAG, s); }
+void log(const char* s) { tcqt::tcqt_log_write(ANDROID_LOG_INFO, "%s", s); __android_log_write(ANDROID_LOG_INFO, TAG, s); }
 bool failed(JNIEnv* env) {
     if (!env->ExceptionCheck()) return false;
     env->ExceptionDescribe(); env->ExceptionClear(); return true;
@@ -91,6 +92,7 @@ void bootstrap(JNIEnv* env,const std::string& process,const std::string& data,co
 class XaModule final: public zygisk::ModuleBase {
     zygisk::Api* api=nullptr;JNIEnv* env=nullptr;
     std::vector<uint8_t> payload;std::string process,data;
+    bool debug=false; int user=0;
 public:
     void onLoad(zygisk::Api* a,JNIEnv* e) override {api=a;env=e;}
     void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
@@ -101,8 +103,13 @@ public:
             const char* marker=xa::scope_marker(process);
             if(failed(env)||!marker||data.empty()||std::atoi(sdk)<28){skip();return;}
             int dir=api->getModuleDir();if(dir<0){log("module directory unavailable");skip();return;}
-            struct stat st{};int status=fstatat(dir,marker,&st,AT_SYMLINK_NOFOLLOW);
-            if(status==0||errno!=ENOENT){close(dir);skip();return;}
+            struct stat st{};
+            if(args->uid<0){close(dir);skip();return;}
+            user=args->uid/100000;
+            const std::string flag=user==0?std::string(marker):"user_"+std::to_string(user)+"_enable_"+std::string(marker+8);
+            int status=fstatat(dir,flag.c_str(),&st,AT_SYMLINK_NOFOLLOW);
+            if(user==0?(status==0||errno!=ENOENT):(status!=0||!S_ISREG(st.st_mode))){close(dir);skip();return;}
+            debug=fstatat(dir,"debug.enable",&st,AT_SYMLINK_NOFOLLOW)==0&&S_ISREG(st.st_mode);
             int fd=openat(dir,"payload.apk",O_RDONLY|O_CLOEXEC|O_NOFOLLOW);close(dir);
             if(fd<0){log("payload unavailable");skip();return;}
             bool ok=false;try{ok=read_payload(fd,payload);}catch(...){ok=false;}close(fd);
@@ -112,6 +119,8 @@ public:
     void postAppSpecialize(const zygisk::AppSpecializeArgs*) override {
         if(payload.empty())return;
         try{
+            tcqt::log_file_init(data+"/xa-zygisk-logs",process,debug);
+            tcqt::tcqt_log_write(ANDROID_LOG_INFO,"startup process=%s user=%d debug=%d",process.c_str(),user,debug);
             std::string apk;
             if(save_payload(data,payload,apk)){std::vector<uint8_t>().swap(payload);bootstrap(env,process,data,apk);}
             else log("payload cache write failed");

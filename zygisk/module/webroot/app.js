@@ -1,17 +1,33 @@
-/* KernelSU WebUI JS bridge. Only fixed module-local commands are allowed. */
+// XA module settings and crash diagnostics. Fixed command paths; user IDs validated.
 const root='/data/adb/modules/xa_zygisk';
-const flags={qq:root+'/disable_qq',tim:root+'/disable_tim'};
-const status=document.getElementById('status');
+const packages={qq:'com.tencent.mobileqq',tim:'com.tencent.tim'};
+const byId=id=>document.getElementById(id);
+const switches=[...document.querySelectorAll('input[data-key]')];
+let users=[], uid=0, busy=false, ready=false, flags={};
+const message=s=>{byId('message').textContent=s;};
+const error=s=>{byId('error').textContent=s;byId('error').hidden=!s;};
 function exec(cmd){return new Promise((resolve,reject)=>{
-  if(!window.ksu || typeof window.ksu.exec!=='function') {reject(new Error('需要 KernelSU WebUI 环境'));return;}
-  const cb='xa_cb_'+Math.random().toString(36).slice(2);
-  const timer=setTimeout(()=>{delete window[cb];reject(new Error('管理器响应超时'));},30000);
-  window[cb]=(errno,stdout,stderr)=>{clearTimeout(timer);delete window[cb]; if(Number(errno)!==0)reject(new Error(String(stderr||'命令执行失败')));else resolve(String(stdout||''));};
-  try{window.ksu.exec(cmd,'{}',cb);}catch(e){clearTimeout(timer);delete window[cb];reject(e);}
+ if(typeof window.ksu?.exec!=='function'){reject(new Error('请在 KernelSU WebUI 中打开'));return;}
+ const cb='xa_cb_'+Math.random().toString(36).slice(2);
+ const timer=setTimeout(()=>{delete window[cb];reject(new Error('管理器响应超时'));},30000);
+ window[cb]=(errno,stdout,stderr)=>{clearTimeout(timer);delete window[cb];Number(errno)===0?resolve(String(stdout||'')):reject(new Error(String(stderr||'命令执行失败')));};
+ try{window.ksu.exec(cmd,'{}',cb);}catch(e){clearTimeout(timer);delete window[cb];reject(e);}
 });}
-async function refresh(){
-  try{for(const id of Object.keys(flags)){const box=document.getElementById(id);box.disabled=true;box.checked=(await exec(`if [ -e ${flags[id]} ]; then echo off; else echo on; fi`)).trim()==='on';box.disabled=false;}
-  status.textContent='配置读取成功（不是实际注入状态）。';}catch(e){status.textContent=String(e);for(const id of Object.keys(flags))document.getElementById(id).disabled=true;}
-}
-for(const id of Object.keys(flags)){const box=document.getElementById(id);box.addEventListener('change',async()=>{box.disabled=true;try{await exec(box.checked?`rm -f ${flags[id]}`:`touch ${flags[id]}`);await refresh();status.textContent='范围已保存，彻底退出并重新打开对应 App 后生效。';}catch(e){status.textContent=String(e);box.checked=!box.checked;box.disabled=false;}});}
-document.getElementById('reload').addEventListener('click',refresh);refresh();
+function path(key){if(key==='debug')return root+'/debug.enable';if(!Object.hasOwn(packages,key)||!Number.isSafeInteger(uid)||uid<0||uid>21474)throw Error('无效作用域');return uid===0?`${root}/disable_${key}`:`${root}/user_${uid}_enable_${key}`;}
+function render(){for(const input of switches){const key=input.dataset.key;input.checked=ready&&Boolean(flags[key]);input.disabled=busy||!ready||(key!=='debug'&&!flags[key+'Installed']);}
+ byId('users').disabled=busy||!ready;byId('reload').disabled=busy;byId('share').disabled=busy||!ready;byId('share-label').textContent=busy?'处理中…':'导出日志';}
+async function refresh(){if(busy)return;busy=true;ready=false;error('');render();try{
+ const list=await exec('pm list users');
+ const parsed=[...list.matchAll(/UserInfo\{(\d+):([^:}]*)/g)].map(m=>({id:Number(m[1]),name:m[2].trim()||`用户 ${m[1]}`})).filter(u=>Number.isSafeInteger(u.id)&&u.id>=0&&u.id<=21474);
+ if(!parsed.length)throw Error('无法读取系统用户');users=parsed.sort((a,b)=>a.id-b.id);if(!users.some(u=>u.id===uid))uid=users[0].id;
+ byId('users').replaceChildren(...users.map(u=>{const el=document.createElement('option');el.value=String(u.id);el.textContent=`${u.name} · ${u.id}`;return el;}));byId('users').value=String(uid);byId('users-section').hidden=users.length<2;
+ const installed=(await exec(`pm list packages --user ${uid}`)).trim().split(/\r?\n/);
+ for(const key of Object.keys(packages)){flags[key+'Installed']=installed.includes('package:'+packages[key]);byId(key+'-status').textContent=flags[key+'Installed']?'已安装':'未安装';byId(key+'-status').classList.toggle('available',flags[key+'Installed']);}
+ for(const key of ['qq','tim','debug']){const present=(await exec(`if [ -f ${path(key)} ]; then echo 1; else echo 0; fi`)).trim()==='1';flags[key]=(key==='debug'||uid!==0)?present:!present;}
+ ready=true;
+ }catch(e){error(String(e.message||e));}finally{busy=false;render();}}
+for(const input of switches)input.addEventListener('change',async()=>{if(busy||!ready)return;const key=input.dataset.key,enabled=input.checked;busy=true;render();error('');try{const create=(key==='debug'||uid!==0)?enabled:!enabled;await exec(`${create?'touch':'rm -f'} ${path(key)}`);flags[key]=enabled;message('已保存，重新启动对应应用后生效。');}catch(e){error(String(e.message||e));}finally{busy=false;render();}});
+byId('users').addEventListener('change',()=>{if(busy)return;const v=Number(byId('users').value);if(users.some(u=>u.id===v)){uid=v;refresh();}});
+byId('reload').addEventListener('click',refresh);
+byId('share').addEventListener('click',async()=>{if(busy||!ready)return;busy=true;render();error('');try{const result=await exec(`sh ${root}/export-logs.sh`);message(result.trim());}catch(e){error(String(e.message||e));}finally{busy=false;render();}});
+refresh();
