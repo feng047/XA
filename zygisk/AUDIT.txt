@@ -1,0 +1,78 @@
+XA 3.0.37 standalone Zygisk preview — local audit
+Original XA-full.zip SHA256: 16f89f72fa6cf22b815ef727d305c5bd61290f4c826c405be0496c9b9bdf5264
+Original files: 4677; retained unchanged: 4650; modified: 25; removed/moved: 2; added: 34
+PASS original ZIP CRC
+PASS original stub/MMKV/DexKit/OpenSSL, task/, native business sources and resources byte-preserved
+PASS no legacy Xposed/EzXHelper Java imports
+PASS manifest XML
+PASS 10 JNI registrations matched by name (not runtime signature verification)
+PASS C++ source host syntax: 7 files, mocked Android headers, ARM64 macro
+PASS native target scope test: 4 allow, 7 deny
+PASS Kotlin 1.6 syntax of new adapter and entry, mocked Android and hook engine APIs only
+PASS shell scripts, JS syntax, Python package script
+BLOCKED actual Android build: Gradle distribution unavailable, DNS UnknownHostException: services.gradle.org; SDK/NDK not installed locally
+NOT TESTED full DexMaker compilation, Android ART/SELinux/Zygisk, QQ/TIM features or WebUI manager
+Modified files:
+app/build.gradle.kts
+app/src/main/AndroidManifest.xml
+app/src/main/java/me/teble/xposed/autodaily/hook/FromServiceMsgHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/JumpActivityHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/MainHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/MainServiceHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/ModuleHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/QLogHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/QQSettingSettingActivityHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/QZoneIntimateSpaceHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/SplashActivityHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/ToServiceMsgHook.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/base/ModuleInfo.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/base/ProcUtil.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/function/impl/FavoriteManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/function/impl/GroupSignInManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/function/impl/GuildManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/function/impl/QZIntimateSpaceManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/function/impl/YunDongStepsManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/notification/XANotification.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/proxy/ProxyManager.kt
+app/src/main/java/me/teble/xposed/autodaily/hook/utils/HookUtil.kt
+app/src/main/java/me/teble/xposed/autodaily/utils/LogUtil.kt
+app/src/main/java/me/teble/xposed/autodaily/utils/NativeUtil.kt
+app/src/main/java/me/teble/xposed/autodaily/utils/Utils.kt
+Removed/moved files:
+.github/workflows/app-meta-update.yml
+app/src/main/assets/xposed_init
+New files:
+.github/workflows/xa-zygisk.yml
+app/src/main/java/me/teble/xposed/autodaily/zygisk/HookCompat.kt
+app/src/main/java/me/teble/xposed/autodaily/zygisk/HookEngine.kt
+app/src/main/java/me/teble/xposed/autodaily/zygisk/ZygiskEntry.kt
+app/src/main/java/me/teble/xposed/autodaily/zygisk/ZygiskHookBridge.kt
+app/src/main/java/me/teble/xposed/autodaily/zygisk/ZygiskThisObject.java
+zygisk/README.zh-CN.md
+zygisk/TCQT-LICENSE
+zygisk/TCQT-THIRD-PARTY-LICENSES
+zygisk/build.sh
+zygisk/module/customize.sh
+zygisk/module/module.prop
+zygisk/module/webroot/app.js
+zygisk/module/webroot/index.html
+zygisk/native/CMakeLists.txt
+zygisk/native/art_hook.cpp
+zygisk/native/art_hook.h
+zygisk/native/elf_util.cpp
+zygisk/native/elf_util.h
+zygisk/native/entry.cpp
+zygisk/native/jni_bridge.cpp
+zygisk/native/jni_bridge.h
+zygisk/native/log.h
+zygisk/native/log_file.cpp
+zygisk/native/log_file.h
+zygisk/native/payload.cpp
+zygisk/native/payload.h
+zygisk/native/scope.h
+zygisk/native/trampoline.cpp
+zygisk/native/trampoline.h
+zygisk/native/zygisk.hpp
+zygisk/package.py
+zygisk/tests/scope_test.cpp
+zygisk/upstream-app-meta-update.yml.txt

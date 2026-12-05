@@ -1,0 +1,43 @@
+name: Build XA Zygisk (experimental)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android toolchain
+        shell: bash
+        run: |
+          sdkmanager --install 'platforms;android-32' 'platforms;android-33' 'build-tools;30.0.3' 'build-tools;33.0.1' 'ndk;27.0.12077973' 'cmake;3.22.1'
+          "$ANDROID_SDK_ROOT/cmake/3.22.1/bin/ninja" --version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Build XA Zygisk
+        shell: bash
+        run: |
+          set -o pipefail
+          bash zygisk/build.sh 2>&1 | tee xa-build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XA-build-log
+          path: xa-build.log
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XA-Zygisk-experimental
+          path: dist/XA-Zygisk-experimental.zip
+          if-no-files-found: error
