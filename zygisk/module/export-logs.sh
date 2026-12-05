@@ -11,6 +11,9 @@ work=$(mktemp -d /data/local/tmp/xa-report.XXXXXX) || exit 1
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 report="$work/report.txt"
+filter="$module/redact-logs.awk"
+[ -r "$filter" ] && command -v awk >/dev/null 2>&1 || { echo '隐私过滤器不可用，已取消导出' >&2; exit 1; }
+[ "$(printf '%s\n' 'Cookie: test-secret' | awk -f "$filter")" = '[private log omitted]' ] || { echo '隐私过滤器自检失败，已取消导出' >&2; exit 1; }
 # Read fixed file patterns only, after checking that su really dropped the UID.
 # Do not read arbitrary paths or follow symlinks as root.
 reader=$(cat <<'READER'
@@ -53,7 +56,7 @@ READER
 )
 {
     echo "===== XA Zygisk diagnostic report $(date '+%F %T') ====="
-    echo 'Local report; may contain personal data and other apps’ crash records. Review before sharing.'
+    echo '[Privacy filter active; unknown content omitted]'
     echo "[Device] $(getprop ro.product.manufacturer) $(getprop ro.product.model)"
     echo "[Android] $(getprop ro.build.version.release) SDK=$(getprop ro.build.version.sdk)"
     echo "[Kernel] $(uname -r) pageSize=$(getconf PAGE_SIZE 2>/dev/null || echo unknown)"
@@ -90,10 +93,10 @@ READER
     done
     echo "[App/user scopes inspected: $scopes]"
     echo '===== end of report ====='
-} > "$report" 2>&1
-out="$outdir/XA-report-$(date +%Y%m%d-%H%M%S)-$$.txt"
+} 2>&1 | awk -f "$filter" > "$report" || { echo '脱敏失败，未导出原始日志' >&2; exit 1; }
+out="$outdir/XA-private-report-$(date +%Y%m%d-%H%M%S)-$$.txt"
 # Exclusive creation: do not overwrite an existing destination.
 if ! (set -C; cat "$report" > "$out"); then
     echo '导出失败，请检查 Download 目录权限' >&2; exit 1
 fi
-printf '已导出诊断报告：%s\n包含崩溃记录及可访问的 XA 日志；分享前请检查隐私。\n' "$out"
+printf '已导出诊断报告：%s\n已过滤敏感及未知内容；仍请在分享前检查。\n' "$out"

@@ -7,7 +7,6 @@ import me.teble.xposed.autodaily.hook.base.ProcUtil
 import me.teble.xposed.autodaily.hook.base.hostInit
 import me.teble.xposed.autodaily.hook.config.Config
 import me.teble.xposed.autodaily.ui.ConfUnit
-import java.lang.Integer.min
 import java.time.LocalDateTime
 
 object LogUtil {
@@ -22,26 +21,15 @@ object LogUtil {
         msg: String?,
         e: Throwable?,
     ) {
-        val str = buildString {
+        val str = LogPrivacy.redact(buildString {
             msg?.let { append(it) }
             e?.let { append("\n").append(it.stackTraceToString()) }
-        }
-        if (str.length > maxLength) {
-            var i = 0
-            while (i < str.length) {
-                val sub = str.substring(i, min(i + maxLength, str.length))
-                doLog(f, sub, null)
-                i += maxLength
-            }
-        } else {
+        })
+        str.chunked(maxLength).forEach { part ->
             if (hostInit) {
-                FileUtil.appendLog("${LocalDateTime.now()} $pid $tagName: $str\n")
+                FileUtil.appendLog("${LocalDateTime.now()} $pid $tagName: $part\n")
             }
-            if (toXposed) {
-                HookBridge.log("$tagName : $str")
-            } else {
-                f(tagName, str)
-            }
+            if (toXposed) HookBridge.log("$tagName : $part") else f(tagName, part)
         }
     }
 

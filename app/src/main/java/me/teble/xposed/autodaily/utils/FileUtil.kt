@@ -82,7 +82,7 @@ object FileUtil {
                 val comment = "XAutoDaily $BUILD_TYPE $VERSION_NAME ($VERSION_CODE)"
                 os.setComment(comment)
                 os.setLevel(Deflater.BEST_COMPRESSION)
-                zipAddDir(os, logDir, logDir)
+                zipSanitizedLogs(os)
             }
         } catch (e: Throwable) {
             LogUtil.e(e, "get log")
@@ -98,11 +98,26 @@ object FileUtil {
                 val comment = "XAutoDaily $BUILD_TYPE $VERSION_NAME ($VERSION_CODE)"
                 os.setComment(comment)
                 os.setLevel(Deflater.BEST_COMPRESSION)
-                zipAddDir(os, logDir, logDir)
+                zipSanitizedLogs(os)
             }
         } catch (e: Throwable) {
             LogUtil.e(e, "get log")
             throw RemoteException(e.message)
+        }
+    }
+
+    // Historical logs can contain credentials. Export only known log filenames,
+    // and never copy an original log byte-for-byte into the diagnostic ZIP.
+    private fun zipSanitizedLogs(os: ZipOutputStream) {
+        val namePattern = Regex("log_[0-9T:.\\-]+\\.log")
+        logDir.listFiles()?.filter { it.isFile && it.canonicalFile.parentFile == logDir.canonicalFile &&
+            (it.name == "log.txt" || namePattern.matches(it.name)) }?.forEach { file ->
+            os.putNextEntry(ZipEntry(file.name))
+            try {
+                file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.forEach { os.write((LogPrivacy.redact(it) + "\n").toByteArray(Charsets.UTF_8)) }
+                }
+            } finally { os.closeEntry() }
         }
     }
 
