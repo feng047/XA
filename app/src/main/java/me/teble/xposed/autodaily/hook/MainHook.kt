@@ -11,6 +11,7 @@ import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import me.teble.xposed.autodaily.zygisk.ZygiskEntry
 import me.teble.xposed.autodaily.zygisk.emptyParam
 import me.teble.xposed.autodaily.zygisk.findMethod
 import me.teble.xposed.autodaily.zygisk.hookAfter
@@ -76,6 +77,7 @@ class MainHook {
     fun initializeHost(app: Application, processName: String, apkPath: String) {
         if (hostInit || !QQTypeEnum.contain(app.packageName)) return
         if (processName != app.packageName && processName != app.packageName + ":tool") return
+        if (!isSupportedHostApplication(app)) return
         modulePath = apkPath
         hostPackageName = app.packageName
         hostProcessName = processName
@@ -97,6 +99,24 @@ class MainHook {
             Log.e("XA-Zygisk", "XA host initialization failed", it)
             runCatching { ToastUtil.send(it.stackTraceToString(), true) }
         }
+    }
+
+    /** Stop before any XA business initialization if the host cannot satisfy the original typed API. */
+    private fun isSupportedHostApplication(app: Application): Boolean {
+        val hostType = try {
+            app.classLoader.loadClass(BaseApplicationImpl)
+        } catch (t: Throwable) {
+            ZygiskEntry.log(Log.ERROR, "XA-Zygisk", "XA disabled: required host application class unavailable", t)
+            return false
+        }
+        if (!hostType.isInstance(app)) {
+            ZygiskEntry.log(
+                Log.WARN, "XA-Zygisk",
+                "XA disabled: unsupported host application ${app.javaClass.name}; expected $BaseApplicationImpl"
+            )
+            return false
+        }
+        return true
     }
 
     private var hookIsInit: Boolean = false
