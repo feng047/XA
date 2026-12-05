@@ -1,6 +1,6 @@
 id=xa_zygisk
 name=XA Zygisk (XAutoDaily)
-version=3.0.37-z0.8
-versionCode=8
-author=XAutoDaily contributors; Zygisk adaptation
-description=Experimental standalone XAutoDaily for KernelSU + Zygisk; ARM64 only.
+version=3.0.37-z0.9
+versionCode=9
+author=小雪豹
+description=需要与TCQT配合使用。基于XAutoDaily开源项目适配。
