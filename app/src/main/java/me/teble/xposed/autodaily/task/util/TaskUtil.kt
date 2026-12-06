@@ -26,6 +26,9 @@ import me.teble.xposed.autodaily.ui.lastExecTime
 import me.teble.xposed.autodaily.ui.nextShouldExecTime
 import me.teble.xposed.autodaily.ui.taskExecStatus
 import me.teble.xposed.autodaily.utils.LogUtil
+import me.teble.xposed.autodaily.utils.RuntimeTrace
+import me.teble.xposed.autodaily.utils.TraceStage
+import me.teble.xposed.autodaily.utils.TraceResult
 import me.teble.xposed.autodaily.utils.TimeUtil
 import me.teble.xposed.autodaily.utils.parse
 import me.teble.xposed.autodaily.utils.toJsonString
@@ -39,6 +42,13 @@ object TaskUtil {
         task: Task,
         relayMap: Map<String, Task>,
         env: MutableMap<String, Any>
+    ): Boolean = RuntimeTrace.measure(
+        if (reqType == ReqType.XA_FUNC) TraceStage.TASK_FUNCTION else TraceStage.TASK_HTTP,
+        { if (it) TraceResult.RETURNED else TraceResult.FAILED }
+    ) { executeInternal(reqType, task, relayMap, env) }
+
+    private fun executeInternal(
+        reqType: ReqType, task: Task, relayMap: Map<String, Task>, env: MutableMap<String, Any>
     ): Boolean {
         if (reqType == ReqType.XA_FUNC) {
             TaskCompatibility.unsupportedTask(task.reqUrl)?.let { kind ->
@@ -101,7 +111,10 @@ object TaskUtil {
                 return true
             }
             val taskReqUtil = ReqFactory.getReq(reqType)
-            val requests = taskReqUtil.create(task, env)
+            val requests = RuntimeTrace.measure(TraceStage.PREPARE,
+                { if (it.isEmpty()) TraceResult.FAILED else TraceResult.RETURNED }) {
+                taskReqUtil.create(task, env)
+            }
             if (requests.isEmpty()) {
                 LogUtil.w("[XA task diagnostic: empty_requests]")
                 if (task.isCronTask) task.lastExecMsg = "执行失败：没有可执行请求"
@@ -116,8 +129,14 @@ object TaskUtil {
                 if (task.isBasic || task.isRelayTask) 0 else status.reqCount % requests.size
             for (i in startIdx until requests.size) {
                 Thread.sleep((task.delay * 1000).toLong())
-                val response = taskReqUtil.executor(requests[i])
-                val result = handleCallback(response, task, env, reqType)
+                val response = RuntimeTrace.measure(
+                    if (reqType == ReqType.XA_FUNC) TraceStage.FUNCTION_CALL else TraceStage.HTTP_CALL,
+                    { if (it.code == 200) TraceResult.RETURNED else TraceResult.FAILED }
+                ) { taskReqUtil.executor(requests[i]) }
+                val result = RuntimeTrace.measure(TraceStage.CALLBACK,
+                    { if (it.success && !it.hardFailure) TraceResult.RETURNED else TraceResult.FAILED }) {
+                    handleCallback(response, task, env, reqType)
+                }
                 lastMsg = result.msg
                 if (result.hardFailure) {
                     if (task.isCronTask) task.lastExecMsg = lastMsg

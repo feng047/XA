@@ -15,7 +15,7 @@
   if (prefix=="" && line ~ /^(name=XA Zygisk \(XAutoDaily\))$/) { print line; next }
   if (prefix=="" && line ~ /^(version=3\.0\.37-z0\.[0-9]+)$/) { print line; next }
   if (prefix=="" && line ~ /^(versionCode=[0-9]+)$/) { print line; next }
-  if (prefix=="" && line ~ /^(\[Detailed logging\])$/) { print line; next }
+  if (prefix=="" && line ~ /^(\[(Detailed logging|Runtime trace)\])$/) { print line; next }
   if (prefix=="" && line ~ /^(enabled|disabled)$/) { print line; next }
   if (prefix=="" && line ~ /^(\[Files collected: [0-9]+\])$/) { print line; next }
   if (prefix=="" && line ~ /^(\[App\/user scopes inspected: [0-9]+\])$/) { print line; next }
@@ -61,6 +61,10 @@
   if (body ~ /^\[XA vip signin: (query|sign|signed|already_signed|interrupted|unknown_status|timeout|failed|incompatible)\]$/) { print prefix body; next }
   if (body ~ /^\[XA task compatibility: (video|short_drama|novel|vip_signin|unknown) manual_required\]$/) { print prefix body; next }
   if (body ~ /^\[XA task diagnostic: (empty_requests|missing_response|invalid_response|function_failed|message_timeout|message_failed)\]$/) { print prefix body; next }
+  if (body ~ /^\[XA vip diagnostic: (setup|query|sign|verify) (transport_rejected|empty_reply|service_rejected|command_mismatch|missing_body|empty_body|missing_status|missing_result|exception)\]$/) { print prefix body; next }
+  if (body ~ /^\[XA log: (write_failed|output_failed)\]$/) { print prefix body; next }
+  if (body ~ /^\[XA trace: id=[0-9]{1,3} parent=[0-9]{1,3} stage=(task_function|task_http|prepare|function_call|http_call|callback) phase=(start|end result=(returned|failed|exception) ms=[0-9]{1,9})\]$/) { print prefix body; next }
+  if (body ~ /^\[XA scheduler: submission_rejected\]$/) { print prefix body; next }
   if (body ~ /^\[private log omitted\]$/) { print prefix body; next }
   if (body ~ /^\[task status: (success|failure|start|interrupted)\]$/) { print prefix body; next }
   if (body ~ /^\[account ending [0-9][0-9][0-9][0-9]\]$/) { print prefix body; next }

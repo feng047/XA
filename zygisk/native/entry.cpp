@@ -71,7 +71,7 @@ bool save_payload(const std::string& data, const std::vector<uint8_t>& bytes, st
     if(!ok)unlink(path.data());
     return ok;
 }
-void bootstrap(JNIEnv* env,const std::string& process,const std::string& data,const std::string& apk){
+void bootstrap(JNIEnv* env,const std::string& process,const std::string& data,const std::string& apk,bool trace){
     // Read-only file loader retains APK resources / META-INF / lib entry access needed by XA.
     // Parent is system, not QQ, so bundled Kotlin/Compose classes cannot be shadowed.
     jclass cls=env->FindClass("java/lang/ClassLoader");if(failed(env)||!cls)return;
@@ -83,16 +83,16 @@ void bootstrap(JNIEnv* env,const std::string& process,const std::string& data,co
     jobject loader=env->NewObject(plc,ctor,p,parent);if(failed(env)||!loader)return;
     jclass entry=tcqt::load_class_from_loader(env,loader,"me.teble.xposed.autodaily.zygisk.ZygiskEntry");
     if(!entry||failed(env)||!tcqt::register_entry_natives(env,loader)){failed(env);log("entry registration failed");return;}
-    jmethodID init=env->GetStaticMethodID(entry,"init","(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");if(failed(env)||!init)return;
+    jmethodID init=env->GetStaticMethodID(entry,"init","(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V");if(failed(env)||!init)return;
     jstring proc=env->NewStringUTF(process.c_str());if(failed(env)||!proc)return;
     jstring dir=env->NewStringUTF(data.c_str());if(failed(env)||!dir)return;
-    env->CallStaticVoidMethod(entry,init,proc,dir,p);
+    env->CallStaticVoidMethod(entry,init,proc,dir,p,static_cast<jboolean>(trace ? JNI_TRUE : JNI_FALSE));
     if(failed(env))log("Java bootstrap exception");else log("Java bootstrap returned");
 }
 class XaModule final: public zygisk::ModuleBase {
     zygisk::Api* api=nullptr;JNIEnv* env=nullptr;
     std::vector<uint8_t> payload;std::string process,data;
-    bool debug=false; int user=0;
+    bool debug=false; bool trace=false; int user=0;
 public:
     void onLoad(zygisk::Api* a,JNIEnv* e) override {api=a;env=e;}
     void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
@@ -110,6 +110,7 @@ public:
             int status=fstatat(dir,flag.c_str(),&st,AT_SYMLINK_NOFOLLOW);
             if(user==0?(status==0||errno!=ENOENT):(status!=0||!S_ISREG(st.st_mode))){close(dir);skip();return;}
             debug=fstatat(dir,"debug.enable",&st,AT_SYMLINK_NOFOLLOW)==0&&S_ISREG(st.st_mode);
+            trace=fstatat(dir,"trace.enable",&st,AT_SYMLINK_NOFOLLOW)==0&&S_ISREG(st.st_mode);
             int fd=openat(dir,"payload.apk",O_RDONLY|O_CLOEXEC|O_NOFOLLOW);close(dir);
             if(fd<0){log("payload unavailable");skip();return;}
             bool ok=false;try{ok=read_payload(fd,payload);}catch(...){ok=false;}close(fd);
@@ -122,7 +123,7 @@ public:
             tcqt::log_file_init(data+"/xa-zygisk-logs",process,debug);
             tcqt::tcqt_log_write(ANDROID_LOG_INFO,"startup process=%s user=%d debug=%d",process.c_str(),user,debug);
             std::string apk;
-            if(save_payload(data,payload,apk)){std::vector<uint8_t>().swap(payload);bootstrap(env,process,data,apk);}
+            if(save_payload(data,payload,apk)){std::vector<uint8_t>().swap(payload);bootstrap(env,process,data,apk,trace);}
             else log("payload cache write failed");
         }catch(...){failed(env);log("native bootstrap failed");}
         std::vector<uint8_t>().swap(payload);

@@ -9,6 +9,7 @@ object LogPrivacy {
         Regex("^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ [VDIWEF] (AndroidRuntime|libc|DEBUG|XALog|XA-Zygisk|ZygiskEntry|ZygiskHookBridge) *: ")
     )
     private val safe = listOf(
+        Regex("\\[XA trace: id=[0-9]{1,3} parent=[0-9]{1,3} stage=(task_function|task_http|prepare|function_call|http_call|callback) phase=(start|end result=(returned|failed|exception) ms=[0-9]{1,9})\\]"),
         Regex("[ \\t]*at [A-Za-z_\$][A-Za-z0-9_.\$]*\\(([A-Za-z0-9_\$]+\\.(java|kt):[0-9]+|Native Method|Unknown Source(:[0-9]+)?|[A-Za-z0-9_\$]+:[0-9]+)\\)"),
         Regex("[ \\t]*\\.\\.\\. [0-9]+ more"),
         Regex("(FATAL EXCEPTION: (main|Thread-[0-9]+)|Process: com\\.tencent\\.(mobileqq|tim)(:tool)?, PID: [0-9]+)"),
@@ -48,6 +49,9 @@ object LogPrivacy {
         Regex("\\[XA task diagnostic: (empty_requests|missing_response|invalid_response|function_failed|message_timeout|message_failed)\\]"),
         Regex("\\[XA level task: (video|short_drama|novel) (request|accepted|interrupted|timeout|failed|incompatible)\\]"),
         Regex("\\[XA vip signin: (query|sign|signed|already_signed|interrupted|unknown_status|timeout|failed|incompatible)\\]"),
+        Regex("\\[XA vip diagnostic: (setup|query|sign|verify) (transport_rejected|empty_reply|service_rejected|command_mismatch|missing_body|empty_body|missing_status|missing_result|exception)\\]"),
+        Regex("\\[XA log: (write_failed|output_failed)\\]"),
+        Regex("\\[XA scheduler: submission_rejected\\]"),
         Regex("\\[private log omitted\\]"),
         Regex("\\[task status: (success|failure|start|interrupted)\\]"),
         Regex("\\[account ending [0-9][0-9][0-9][0-9]\\]")

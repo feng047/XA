@@ -20,6 +20,7 @@ object LogUtil {
         f: (String, String) -> Unit,
         msg: String?,
         e: Throwable?,
+        forceLogcat: Boolean = false,
     ) {
         val str = LogPrivacy.redact(buildString {
             msg?.let { append(it) }
@@ -27,9 +28,18 @@ object LogUtil {
         })
         str.chunked(maxLength).forEach { part ->
             if (hostInit) {
-                FileUtil.appendLog("${LocalDateTime.now()} $pid $tagName: $part\n")
+                try {
+                    FileUtil.appendLog("${LocalDateTime.now()} $pid $tagName: $part\n")
+                } catch (_: Exception) {
+                    // Diagnostics must not abort host operations; never print raw paths/payloads.
+                    Log.w(tagName, "[XA log: write_failed]")
+                }
             }
-            if (toXposed) HookBridge.log("$tagName : $part") else f(tagName, part)
+            try {
+                if (!forceLogcat && toXposed) HookBridge.log("$tagName : $part") else f(tagName, part)
+            } catch (_: Exception) {
+                Log.w(tagName, "[XA log: output_failed]")
+            }
         }
     }
 
@@ -47,6 +57,9 @@ object LogUtil {
     fun i(msg: String) {
         doLog(Log::i, msg, null)
     }
+
+    // Trace records also use the same persistent, sanitized log path.
+    internal fun trace(msg: String) { doLog(Log::i, msg, null, forceLogcat = true) }
 
     @JvmStatic
     fun w(msg: String) {

@@ -1,6 +1,6 @@
 id=xa_zygisk
 name=XA Zygisk (XAutoDaily)
-version=3.0.37-z0.13
-versionCode=13
+version=3.0.37-z0.15
+versionCode=15
 author=小雪豹
 description=需要与TCQT配合使用。基于XAutoDaily开源项目适配。

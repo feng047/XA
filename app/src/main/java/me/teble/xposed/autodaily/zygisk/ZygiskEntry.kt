@@ -25,6 +25,9 @@ object ZygiskEntry {
     @JvmStatic private external fun nativeArtInit(): Boolean
     @JvmStatic private external fun nativeLog(priority: Int, tag: String, msg: String)
     @JvmStatic private external fun nativeIsDebugLogging(): Boolean
+    // Independent opt-in is read once by the module loader, before host startup.
+    @Volatile private var traceEnabled = false
+    fun runtimeTraceEnabled(): Boolean = traceEnabled
     @JvmStatic external fun isCompatMode(): Boolean
     @JvmStatic external fun nativeIsCompatMode(): Boolean
 
@@ -79,11 +82,12 @@ object ZygiskEntry {
     }
 
     @Keep @JvmStatic
-    fun init(processName: String, dataDir: String, apkPath: String) {
+    fun init(processName: String, dataDir: String, apkPath: String, enableTrace: Boolean) {
         val pkg = processName.substringBefore(':')
         if (pkg !in setOf("com.tencent.mobileqq", "com.tencent.tim")) return
         if (processName != pkg && processName != "$pkg:tool") return
         if (Build.VERSION.SDK_INT < 28 || !installed.compareAndSet(false, true)) return
+        traceEnabled = enableTrace
         try {
             check(nativeArtInit()) { "ART initialization failed" }
             val method = Instrumentation::class.java.getDeclaredMethod("callApplicationOnCreate", Application::class.java)

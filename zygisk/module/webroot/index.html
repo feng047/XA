@@ -13,7 +13,7 @@
     <p id="error" role="alert" hidden></p>
     <section class="panel" aria-labelledby="info-title">
         <div class="section-heading"><h2 id="info-title">基本信息</h2><button id="share" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v4H4zM5 10v10h14V10M12 9v8m-3-3 3 3 3-3"/></svg><span id="share-label">导出脱敏日志</span></button></div>
-        <div class="info-row"><strong>XA</strong><span>XAutoDaily 3.0.37-z0.7 · Zygisk 模块管理</span></div>
+        <div class="info-row"><strong>XA</strong><span>XAutoDaily 3.0.37-z0.15 · Zygisk 模块管理</span></div>
     </section>
     <section class="panel" aria-labelledby="scope-title">
         <div class="section-heading"><h2 id="scope-title">应用作用域</h2><button id="reload" class="icon-button" aria-label="刷新状态" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19 12a7 7 0 1 0-2 5M20 12l-3-5"/></svg></button></div>
@@ -30,6 +30,16 @@
         <div class="preferences">
             <label class="preference"><span><strong>详细调试日志</strong><small>额外记录 Hook 调试细节；重要事件及异常始终记录。对所有用户生效</small></span><input type="checkbox" role="switch" data-key="debug" disabled></label>
         </div>
+    </section>
+    <section class="panel" aria-labelledby="trace-title">
+        <div class="section-heading"><h2 id="trace-title">开发者调试中心</h2><span id="trace-state" class="badge">未读取</span></div>
+        <p class="hint">独立开关，默认关闭，重启 QQ/TIM 后生效。只追踪 XA 自身执行流程；每个进程最多500个调用区间，不记录请求内容、参数或凭证。</p>
+        <label class="preference"><span><strong>启用运行时追踪</strong><small>对所有已启用作用域生效；关闭后重启应用停止新增记录。</small></span><input type="checkbox" role="switch" data-key="trace" disabled></label>
+        <div class="trace-actions"><button id="trace-refresh" disabled>刷新调用追踪</button><button id="trace-report" disabled>导出诊断报告</button></div>
+        <div class="trace-stats" aria-live="polite"><div><small>结束记录</small><strong id="trace-count">—</strong></div><div><small>失败 / 异常</small><strong id="trace-fail">—</strong></div><div><small>最长耗时</small><strong id="trace-max">—</strong></div></div>
+        <p id="trace-hint" class="hint" role="status">开启调试后执行任务，再刷新。历史记录可能仍保留。</p>
+        <pre id="trace-log" tabindex="0" aria-label="XA 调用记录">暂无记录</pre>
+        <details class="trace-help"><summary>方法与状态说明</summary><p>task_function / task_http：任务入口；prepare：准备请求；function_call / http_call：XA 执行器；callback：结果处理。id 与 parent 仅在同一进程内关联。returned 表示当前阶段返回正常，不代表奖励到账。耗时包括该阶段的等待时间。只显示最近日志窗口，非全部运行统计。</p></details>
     </section>
     <p class="hint" id="message" role="status"></p>
     <p class="hint">导出本地诊断报告：设备环境、系统崩溃、XA 业务及分级日志。默认过滤凭证、网络正文及未知日志；保留已识别诊断信息，分享前仍请检查。分身默认关闭。仅支持系统用户型分身。</p>

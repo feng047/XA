@@ -64,6 +64,8 @@ READER
     cat "$module/module.prop" 2>/dev/null || true
     echo '[Detailed logging]'
     if [ -f "$module/debug.enable" ]; then echo enabled; else echo disabled; fi
+    echo '[Runtime trace]'
+    if [ -f "$module/trace.enable" ]; then echo enabled; else echo disabled; fi
     echo '===== Android crash buffer (recent, includes other apps) ====='
     logcat -b crash -d -v threadtime -t 4000 2>&1 || echo '[crash buffer unavailable]'
     echo '===== Recent XA / runtime logcat ====='
