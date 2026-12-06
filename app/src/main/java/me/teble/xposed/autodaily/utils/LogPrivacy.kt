@@ -44,6 +44,10 @@ object LogPrivacy {
         Regex("开始执行请求"),
         Regex("header 头构造完毕"),
         Regex("cookie 构造完毕"),
+        Regex("\\[XA task compatibility: (video|short_drama|novel|vip_signin|unknown) manual_required\\]"),
+        Regex("\\[XA task diagnostic: (empty_requests|missing_response|invalid_response|function_failed|message_timeout|message_failed)\\]"),
+        Regex("\\[XA level task: (video|short_drama|novel) (request|accepted|interrupted|timeout|failed|incompatible)\\]"),
+        Regex("\\[XA vip signin: (query|sign|signed|already_signed|interrupted|unknown_status|timeout|failed|incompatible)\\]"),
         Regex("\\[private log omitted\\]"),
         Regex("\\[task status: (success|failure|start|interrupted)\\]"),
         Regex("\\[account ending [0-9][0-9][0-9][0-9]\\]")

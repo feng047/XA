@@ -1,5 +1,6 @@
 package me.teble.xposed.autodaily.hook.inject
 
+import me.teble.xposed.autodaily.hook.inject.servlets.LevelTaskServlet
 import me.teble.xposed.autodaily.hook.inject.servlets.FavoriteServlet
 import me.teble.xposed.autodaily.hook.inject.servlets.TroopClockInServlet
 import me.teble.xposed.autodaily.hook.utils.QApplicationUtil.appRuntime
@@ -15,6 +16,7 @@ object ServletPool {
     private val servletArray = arrayOf<Class<out Servlet>>(
         FavoriteServlet::class.java,
         TroopClockInServlet::class.java,
+        LevelTaskServlet::class.java,
     )
 
     private val servletMap = ConcurrentHashMap<Class<out Servlet>, Servlet>()
@@ -24,12 +26,22 @@ object ServletPool {
         val managedServlet = servletContainer
             .fieldValueAs<ConcurrentHashMap<String, Servlet>>("managedServlet")!!
         for (servletClass in servletArray) {
-            val servlet = servletClass.newInstance() as Servlet
-            servlet.invoke("init", appRuntime, servletContainer)
-            servlet.invoke("onCreate")
-            managedServlet[servlet::class.java.name] = servlet
-            servletMap[servlet::class.java] = servlet
-            LogUtil.d("inject servlet: $servletClass")
+            try {
+                val servlet = servletClass.newInstance() as Servlet
+                servlet.invoke("init", appRuntime, servletContainer)
+                servlet.invoke("onCreate")
+                managedServlet[servlet::class.java.name] = servlet
+                servletMap[servlet::class.java] = servlet
+                LogUtil.d("inject servlet: $servletClass")
+            } catch (e: Exception) {
+                if (servletClass != LevelTaskServlet::class.java) throw e
+                servletMap.remove(servletClass)
+                LogUtil.i("[XA vip signin: incompatible]")
+            } catch (e: LinkageError) {
+                if (servletClass != LevelTaskServlet::class.java) throw e
+                servletMap.remove(servletClass)
+                LogUtil.i("[XA vip signin: incompatible]")
+            }
         }
     }
 

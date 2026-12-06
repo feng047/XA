@@ -5,6 +5,9 @@ import me.teble.xposed.autodaily.task.filter.GroupTaskFilter
 import me.teble.xposed.autodaily.task.filter.GroupTaskFilterChain
 import me.teble.xposed.autodaily.task.model.Task
 import me.teble.xposed.autodaily.task.util.ConfigUtil
+import me.teble.xposed.autodaily.task.util.TaskCompatibility
+import me.teble.xposed.autodaily.ui.enable
+import me.teble.xposed.autodaily.ui.lastExecMsg
 import me.teble.xposed.autodaily.ui.errInfo
 import me.teble.xposed.autodaily.utils.LogUtil
 
@@ -20,6 +23,15 @@ class GroupTaskCheckExecuteFilter : GroupTaskFilter(
     ) {
         val taskGroup = (chain as GroupTaskFilterChain).taskGroup
         taskGroup.tasks.forEach {
+            if (taskGroup.type.substringBefore('|').equals("func", ignoreCase = true)) {
+                TaskCompatibility.unsupportedTask(it.reqUrl)?.let { kind ->
+                    if (it.enable && it.lastExecMsg != TaskCompatibility.MANUAL_REQUIRED) {
+                        it.lastExecMsg = TaskCompatibility.MANUAL_REQUIRED
+                        TaskCompatibility.diagnostic(kind)?.let { msg -> LogUtil.i(msg) }
+                    }
+                    return@forEach
+                }
+            }
             if (ConfigUtil.checkExecuteTask(it) && it.errInfo.count < 3) {
                 LogUtil.d("task -> ${it.id} 将被执行")
                 taskList.add(it)

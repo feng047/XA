@@ -40,6 +40,13 @@ object TaskUtil {
         relayMap: Map<String, Task>,
         env: MutableMap<String, Any>
     ): Boolean {
+        if (reqType == ReqType.XA_FUNC) {
+            TaskCompatibility.unsupportedTask(task.reqUrl)?.let { kind ->
+                TaskCompatibility.diagnostic(kind)?.let { LogUtil.i(it) }
+                if (task.isCronTask) task.lastExecMsg = TaskCompatibility.MANUAL_REQUIRED
+                return false
+            }
+        }
         LogUtil.i("开始执行任务：${task.id}")
         val relays: List<Task> = task.relay?.let {
             mutableListOf<Task>().apply {
@@ -95,6 +102,12 @@ object TaskUtil {
             }
             val taskReqUtil = ReqFactory.getReq(reqType)
             val requests = taskReqUtil.create(task, env)
+            if (requests.isEmpty()) {
+                LogUtil.w("[XA task diagnostic: empty_requests]")
+                if (task.isCronTask) task.lastExecMsg = "执行失败：没有可执行请求"
+                // Preserve the scheduler's existing bounded exception accounting.
+                throw IllegalStateException("No executable task requests")
+            }
             val startRepeatNum = status.reqCount / requests.size
             if (cnt < startRepeatNum) {
                 continue
@@ -104,8 +117,13 @@ object TaskUtil {
             for (i in startIdx until requests.size) {
                 Thread.sleep((task.delay * 1000).toLong())
                 val response = taskReqUtil.executor(requests[i])
-                val result = handleCallback(response, task, env)
+                val result = handleCallback(response, task, env, reqType)
                 lastMsg = result.msg
+                if (result.hardFailure) {
+                    if (task.isCronTask) task.lastExecMsg = lastMsg
+                    // Stop dependent tasks and preserve the scheduler's exception accounting.
+                    throw IllegalStateException("Task response could not be evaluated")
+                }
                 if (result.success) {
                     status.successCount++
                 } else {
@@ -167,17 +185,39 @@ object TaskUtil {
     private fun handleCallback(
         response: TaskResponse,
         task: Task,
-        env: MutableMap<String, Any>
+        env: MutableMap<String, Any>,
+        reqType: ReqType
     ): CallbackResult {
         val callback = task.callback
+        if (response.code == TaskCompatibility.UNSUPPORTED_CODE &&
+            response.body == TaskCompatibility.MANUAL_REQUIRED) {
+            return CallbackResult(false, TaskCompatibility.MANUAL_REQUIRED, hardFailure = true)
+        }
+        // Function response codes are local execution results, not HTTP status codes.
+        if (reqType == ReqType.XA_FUNC && response.code != 200) {
+            LogUtil.w("[XA task diagnostic: function_failed]")
+            return CallbackResult(false, "执行失败：功能调用未成功", hardFailure = true)
+        }
         var data: String? = response.body.trim()
         callback.dataRegex?.let {
             data = ReUtil.getGroup1(callback.dataRegex, data)
             LogUtil.d("handleCallback -> 正则处理后data为: $data")
         }
         // 是否合理
-        data ?: throw RuntimeException("响应为空")
-        extract(data!!, response.headersText, callback.extracts, env)
+        val body = data ?: run {
+            LogUtil.w("[XA task diagnostic: missing_response]")
+            return CallbackResult(false, "执行失败：响应格式不匹配", hardFailure = true)
+        }
+        // Use a staging map: failed extraction cannot leave partially updated variables.
+        val stagedEnv = env.toMutableMap()
+        try {
+            extract(body, response.headersText, callback.extracts, stagedEnv)
+        } catch (e: Exception) {
+            LogUtil.w("[XA task diagnostic: invalid_response]")
+            LogUtil.e(e)
+            return CallbackResult(false, "执行失败：响应解析异常", hardFailure = true)
+        }
+        env.putAll(stagedEnv)
         val success: Boolean = if (callback.assert == null) {
             response.code == 200
         } else {
@@ -221,15 +261,18 @@ object TaskUtil {
         env: MutableMap<String, Any>
     ) {
         var jsonNode: JsonElement? = null
-        if (data.startsWith("{") && data.endsWith("}")) {
-            jsonNode = data.parse()
+        if (extracts?.any { it.match.startsWith("$") } == true) {
+            jsonNode = data.parse<JsonElement>()
+            require(jsonNode is kotlinx.serialization.json.JsonObject || jsonNode is JsonArray) {
+                "Expected JSON object or array"
+            }
         }
         extracts?.forEach {
             LogUtil.d("开始提取变量 -> ${it.toJsonString()}")
             var res: Any
             if (it.match.startsWith("$")) {
                 try {
-                    res = jsonNode!!.read<JsonElement>(it.match) ?: ""
+                    res = requireNotNull(jsonNode).read<JsonElement>(it.match) ?: ""
                     // fix JsonString.toString to be quote
                     when {
                         res is JsonPrimitive && res.isString -> res = res.content
@@ -321,6 +364,7 @@ object TaskUtil {
 
     data class CallbackResult(
         val success: Boolean,
-        val msg: String
+        val msg: String,
+        val hardFailure: Boolean = false
     )
 }

@@ -13,6 +13,7 @@ import androidx.navigation.NavHostController
 import me.teble.xposed.autodaily.hook.utils.ToastUtil
 import me.teble.xposed.autodaily.task.model.TaskProperties
 import me.teble.xposed.autodaily.task.util.ConfigUtil
+import me.teble.xposed.autodaily.task.util.TaskCompatibility
 import me.teble.xposed.autodaily.ui.XAutoDailyApp.EditEnv
 import me.teble.xposed.autodaily.ui.XAutoDailyApp.Sign
 
@@ -66,7 +67,10 @@ fun SignLayout(navController: NavHostController) {
                                         append(" (点击卡片打开配置)")
                                     }
                                 }
-                                desc = task.desc
+                                desc = if (taskGroup.type.substringBefore('|').equals("func", ignoreCase = true) &&
+                                    TaskCompatibility.unsupportedTask(task.reqUrl) != null) {
+                                    "${task.desc}\n${TaskCompatibility.MANUAL_REQUIRED}"
+                                } else task.desc
                                 lastExecTime = task.lastExecTime ?: "从未执行"
                                 lastExecMsg = task.lastExecMsg ?: ""
                                 nextShouldExecTime = task.nextShouldExecTime ?: "从未执行"
@@ -98,7 +102,10 @@ fun SignLayout(navController: NavHostController) {
                                         add(errorMap[task.id]!!)
                                     }
                                     add("上次: $lastExecTime, 响应: $lastExecMsg")
-                                    add("下次: $nextShouldExecTime")
+                                    if (taskGroup.type.substringBefore('|').equals("func", ignoreCase = true) &&
+                                        TaskCompatibility.unsupportedTask(task.reqUrl) != null) {
+                                        add("自动执行暂不可用")
+                                    } else add("下次: $nextShouldExecTime")
                                 }),
                                 onClick = {
                                     if (clickFlag) {

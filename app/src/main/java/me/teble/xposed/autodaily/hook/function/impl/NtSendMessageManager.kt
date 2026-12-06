@@ -16,6 +16,7 @@ import me.teble.xposed.autodaily.utils.new
 import java.lang.reflect.Method
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 
 open class NtSendMessageManager : BaseSendMessage(
@@ -69,6 +70,7 @@ open class NtSendMessageManager : BaseSendMessage(
         LogUtil.d("msgId: $msgUniqueId, contact: $contact, msgElements: $msgElements")
 
         val countDownLatch = CountDownLatch(1)
+        val sendResult = AtomicReference<Int?>(null)
 
         msgService.invoke(
             "sendMsg",
@@ -78,12 +80,19 @@ open class NtSendMessageManager : BaseSendMessage(
             HashMap<Int, MsgAttributeInfo>(),
             object : IOperateCallback {
                 override fun onResult(result: Int, msg: String) {
-                    countDownLatch.countDown()
+                    if (sendResult.compareAndSet(null, result)) countDownLatch.countDown()
                 }
             }
         )
 
-        countDownLatch.await(10, TimeUnit.SECONDS)
+        if (!countDownLatch.await(10, TimeUnit.SECONDS)) {
+            LogUtil.w("[XA task diagnostic: message_timeout]")
+            throw IllegalStateException("Message callback timed out; delivery unknown")
+        }
+        if (sendResult.get() != 0) {
+            LogUtil.w("[XA task diagnostic: message_failed]")
+            throw IllegalStateException("Message service rejected the request")
+        }
     }
 
     private fun getMsgUniqueId(chatType: Int): Long {

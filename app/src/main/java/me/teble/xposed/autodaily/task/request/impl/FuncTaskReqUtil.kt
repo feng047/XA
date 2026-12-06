@@ -1,6 +1,7 @@
 package me.teble.xposed.autodaily.task.request.impl
 
 import me.teble.xposed.autodaily.hook.function.base.BaseFunction
+import me.teble.xposed.autodaily.hook.function.impl.LevelTaskManager
 import me.teble.xposed.autodaily.hook.function.proxy.FunctionPool.favoriteManager
 import me.teble.xposed.autodaily.hook.function.proxy.FunctionPool.groupSignInManager
 import me.teble.xposed.autodaily.hook.function.proxy.FunctionPool.publicAccountManager
@@ -12,6 +13,7 @@ import me.teble.xposed.autodaily.task.request.ITaskReqUtil
 import me.teble.xposed.autodaily.task.request.model.TaskRequest
 import me.teble.xposed.autodaily.task.request.model.TaskResponse
 import me.teble.xposed.autodaily.task.util.EnvFormatUtil
+import me.teble.xposed.autodaily.task.util.TaskCompatibility
 import me.teble.xposed.autodaily.utils.LogUtil
 import me.teble.xposed.autodaily.utils.toJsonString
 import java.lang.Integer.min
@@ -30,6 +32,21 @@ object FuncTaskReqUtil : ITaskReqUtil {
 
     override fun executor(taskRequest: TaskRequest): TaskResponse {
         val url = taskRequest.url
+        TaskCompatibility.unsupportedTask(url, expanded = true)?.let { kind ->
+            TaskCompatibility.diagnostic(kind)?.let { LogUtil.i(it) }
+            return TaskResponse(null, TaskCompatibility.MANUAL_REQUIRED, TaskCompatibility.UNSUPPORTED_CODE)
+        }
+        val route = TaskCompatibility.route(url)
+        val levelResult = when (route) {
+            "xa://LevelTaskManager/syncSignIn1117" -> LevelTaskManager.syncSignIn1117()
+            "xa://LevelTaskManager/syncCompleteVideo0720" -> LevelTaskManager.syncCompleteVideo0720()
+            "xa://LevelTaskManager/syncCompleteVideo0730" -> LevelTaskManager.syncCompleteVideo0730()
+            "xa://LevelTaskManager/syncCompleteRead0916" -> LevelTaskManager.syncCompleteRead0916()
+            else -> null
+        }
+        if (levelResult != null) {
+            return TaskResponse(null, if (levelResult) "执行成功" else "等级任务未确认成功", if (levelResult) 200 else 500)
+        }
         val paramMap = splitParam(url)
         LogUtil.d("paramMap -> $paramMap")
         val manager: BaseFunction
@@ -37,7 +54,7 @@ object FuncTaskReqUtil : ITaskReqUtil {
         var message = ""
         var resultCode = 200
         when {
-            url.startsWith("xa://FavoriteManager/favoriteAllVoter") -> {
+            route == "xa://FavoriteManager/favoriteAllVoter" -> {
                 LogUtil.d("--------favoriteAllVoter-------")
                 val maxPage = paramMap["maxPage"]!!.toInt()
                 val maxDays = paramMap["maxDays"]!!.toInt()
@@ -59,7 +76,7 @@ object FuncTaskReqUtil : ITaskReqUtil {
                 }
                 message = "点赞成功: ${favoriteCnt}个, 失败: ${res.size - favoriteCnt}个"
             }
-            url.startsWith("xa://FavoriteManager/favorite") -> {
+            route == "xa://FavoriteManager/favorite" -> {
                 val uin = paramMap["uin"]!!.toLong()
                 manager = favoriteManager
                 if (!favoriteManager.syncFavorite(uin, 20)) {
@@ -67,33 +84,33 @@ object FuncTaskReqUtil : ITaskReqUtil {
                     resultCode = -1
                 }
             }
-            url.startsWith("xa://SendMessageManager/sendMessage/friend") -> {
+            route == "xa://SendMessageManager/sendMessage/friend" -> {
                 val uin = paramMap["uin"]!!
                 val data = paramMap["msg"]!!
                 manager = sendMessageManager
                 sendMessageManager.sendTextMessage(uin, data, false)
             }
-            url.startsWith("xa://SendMessageManager/sendMessage/group") -> {
+            route == "xa://SendMessageManager/sendMessage/group" -> {
                 val uin = paramMap["uin"]!!
                 val data = paramMap["msg"]!!
                 manager = sendMessageManager
                 sendMessageManager.sendTextMessage(uin, data, true)
             }
-            url.startsWith("xa://GroupSignInManager/signIn") -> {
+            route == "xa://GroupSignInManager/signIn" -> {
                 val groupUin = paramMap["uin"]!!
                 manager = groupSignInManager
                 groupSignInManager.syncSignIn(groupUin)
             }
-            url.startsWith("xa://PublicAccountManager/vipPublicAccountSignIn") -> {
+            route == "xa://PublicAccountManager/vipPublicAccountSignIn" -> {
                 manager = publicAccountManager
                 publicAccountManager.vipPublicAccountSignIn()
             }
-            url.startsWith("xa://YunDongStepsManager/reportSteps") -> {
+            route == "xa://YunDongStepsManager/reportSteps" -> {
                 val steps = paramMap["steps"]!!.toInt()
                 manager = yunDongStepsManager
                 yunDongStepsManager.reportSteps(steps)
             }
-            url.startsWith("xa://QZIntimateSpaceManager/doCheckInRequest") -> {
+            route == "xa://QZIntimateSpaceManager/doCheckInRequest" -> {
                 val spaceId = paramMap["spaceId"]!!
                 manager = qzIntimateSpaceManager
                 qzIntimateSpaceManager.doCheckInRequest(spaceId)
@@ -103,7 +120,7 @@ object FuncTaskReqUtil : ITaskReqUtil {
         if (!manager.isInit) {
             return TaskResponse(null, "功能版本不适配，详情请看日志", 201)
         }
-        return TaskResponse(null, if (message.isNotEmpty()) "执行成功" else message, resultCode)
+        return TaskResponse(null, if (message.isNotEmpty()) message else if (resultCode == 200) "执行成功" else "执行失败", resultCode)
     }
 
     private fun splitParam(url: String): Map<String, String> {
@@ -113,7 +130,10 @@ object FuncTaskReqUtil : ITaskReqUtil {
             }
             val query = url.split("?").last()
             query.split("&").forEach {
-                val arr = it.split("=")
+                val arr = it.split("=", limit = 2)
+                if (arr.size != 2 || arr[0].isEmpty()) {
+                    throw IllegalArgumentException("Invalid function argument")
+                }
                 put(arr[0], arr[1])
             }
         }

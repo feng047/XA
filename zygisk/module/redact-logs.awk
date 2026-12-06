@@ -57,6 +57,10 @@
   if (body ~ /^开始执行请求$/) { print prefix body; next }
   if (body ~ /^header 头构造完毕$/) { print prefix body; next }
   if (body ~ /^cookie 构造完毕$/) { print prefix body; next }
+  if (body ~ /^\[XA level task: (video|short_drama|novel) (request|accepted|interrupted|timeout|failed|incompatible)\]$/) { print prefix body; next }
+  if (body ~ /^\[XA vip signin: (query|sign|signed|already_signed|interrupted|unknown_status|timeout|failed|incompatible)\]$/) { print prefix body; next }
+  if (body ~ /^\[XA task compatibility: (video|short_drama|novel|vip_signin|unknown) manual_required\]$/) { print prefix body; next }
+  if (body ~ /^\[XA task diagnostic: (empty_requests|missing_response|invalid_response|function_failed|message_timeout|message_failed)\]$/) { print prefix body; next }
   if (body ~ /^\[private log omitted\]$/) { print prefix body; next }
   if (body ~ /^\[task status: (success|failure|start|interrupted)\]$/) { print prefix body; next }
   if (body ~ /^\[account ending [0-9][0-9][0-9][0-9]\]$/) { print prefix body; next }
